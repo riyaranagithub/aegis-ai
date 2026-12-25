@@ -1,0 +1,17 @@
+{
+  "name": "@aegis/orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DAG validator, state machine, checkpointing, reconciliation, and saga engine (placeholder)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:recovery": "node --env-file=../db/.env --test test/recovery.test.mjs",
+    "test:compensation": "node --env-file=../db/.env --test test/compensation.test.mjs"
+  },
+  "dependencies": {
+    "@aegis/db": "*"
+  }
+}

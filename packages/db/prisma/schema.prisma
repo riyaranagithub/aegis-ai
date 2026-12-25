@@ -1,0 +1,557 @@
+// =============================================================================
+// AEGIS AI — PostgreSQL Database Schema (Prisma ORM)
+// Autonomous Execution & Governance Intelligence System
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  APPROVER
+  OPERATOR
+  AUDITOR
+  VIEWER
+}
+
+enum WorkflowStatus {
+  CREATED
+  PENDING
+  PLANNING
+  NEEDS_CLARIFICATION
+  READY
+  PLAN_READY
+  POLICY_BLOCKED
+  WAITING_FOR_APPROVAL
+  AWAITING_APPROVAL
+  RUNNING
+  EXECUTING
+  PAUSED
+  RECOVERING
+  COMPENSATING
+  COMPLETED
+  ROLLED_BACK
+  PARTIALLY_ROLLED_BACK
+  COMPENSATION_FAILED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  FAILED
+}
+
+enum StepStatus {
+  PENDING
+  BLOCKED_BY_DEPENDENCY
+  READY
+  AWAITING_APPROVAL
+  RUNNING
+  RECONCILING
+  RETRYING
+  COMPLETED
+  FAILED
+  SKIPPED
+  COMPENSATING
+  COMPENSATED
+  SKIPPED_NON_REVERSIBLE
+  COMPENSATION_FAILED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  MODIFIED_REQUEUE
+  EXPIRED
+  CANCELLED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ReversibilityClass {
+  COMPENSATABLE
+  SEMI_REVERSIBLE
+  NON_REVERSIBLE
+}
+
+enum PolicyDecision {
+  AUTO_ALLOW
+  REQUIRE_APPROVAL
+  REQUIRE_DUAL_APPROVAL
+  DENY
+}
+
+enum ProviderMode {
+  MOCK
+  TEST_LIVE
+}
+
+enum ToolCategory {
+  PAYMENT
+  COMMUNICATION
+  RECORD
+  NOTIFICATION
+}
+
+enum ToolExecutionStatus {
+  STARTED
+  SUCCEEDED
+  FAILED
+  TIMEOUT_AMBIGUOUS
+  RECONCILED
+}
+
+enum ErrorClass {
+  TRANSIENT
+  RATE_LIMITED
+  TIMEOUT_AMBIGUOUS
+  BUSINESS_ERROR
+  POLICY_VIOLATION
+  PERMANENT
+}
+
+enum CheckpointPhase {
+  PRE_EXECUTION
+  INTENT_RECORDED
+  POST_EXECUTION
+  RECONCILED
+  PRE_COMPENSATION
+  POST_COMPENSATION
+}
+
+enum CompensationStrategy {
+  AUTO_REVERSE
+  CORRECTION_NOTICE
+  MANUAL_TASK
+}
+
+enum CompensationStatus {
+  PENDING
+  EXECUTING
+  COMPLETED
+  SKIPPED_NON_REVERSIBLE
+  FAILED
+}
+
+enum ActorType {
+  USER
+  AGENT
+  SYSTEM
+  WEBHOOK
+}
+
+enum NotificationType {
+  APPROVAL_REQUIRED
+  WORKFLOW_COMPLETED
+  WORKFLOW_FAILED
+  ROLLBACK_COMPLETED
+  NON_REVERSIBLE_WARNING
+  MANUAL_REVIEW_REQUIRED
+  SYSTEM
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+  RECONCILED_COMPLETED
+  FAILED_RETRYABLE
+  FAILED_PERMANENT
+}
+
+// -----------------------------------------------------------------------------
+// 1. User
+// -----------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(255)
+  name         String   @db.VarChar(150)
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(OPERATOR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  createdWorkflows   Workflow[]      @relation("WorkflowCreator")
+  requestedApprovals Approval[]      @relation("ApprovalRequester")
+  decidedApprovals   Approval[]      @relation("ApprovalDecider")
+  auditLogs          AuditLog[]      @relation("AuditActor")
+  notifications      Notification[]
+  configuredTools    ConnectedTool[] @relation("ToolConfigurator")
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// 2. Workflow
+// -----------------------------------------------------------------------------
+
+model Workflow {
+  id                   String         @id @default(uuid()) @db.Uuid
+  traceId              String         @unique @map("trace_id") @db.VarChar(64)
+  title                String         @db.VarChar(240)
+  userPrompt           String         @map("user_prompt") @db.Text
+  parsedIntent         Json?          @map("parsed_intent")
+  planSummary          String?        @map("plan_summary") @db.Text
+  planHash             String         @map("plan_hash") @db.VarChar(128)
+  modelName            String?        @map("model_name") @db.VarChar(100)
+  status               WorkflowStatus @default(PENDING)
+  riskLevel            RiskLevel      @default(LOW) @map("risk_level")
+  maxRiskScore         Int            @default(0) @map("max_risk_score")
+  providerMode         ProviderMode   @default(MOCK) @map("provider_mode")
+  chaosConfig          Json?          @map("chaos_config")
+  requiresManualReview Boolean        @default(false) @map("requires_manual_review")
+  failureReason        String?        @map("failure_reason") @db.Text
+  idempotencyKey       String?        @unique @map("idempotency_key") @db.VarChar(128)
+  version              Int            @default(1)
+  startedAt            DateTime?      @map("started_at")
+  completedAt          DateTime?      @map("completed_at")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  createdById String @map("created_by_id") @db.Uuid
+  createdBy   User   @relation("WorkflowCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  steps            WorkflowStep[]
+  approvals        Approval[]
+  checkpoints      Checkpoint[]
+  toolExecutions   ToolExecution[]
+  auditLogs        AuditLog[]
+  compensationLogs CompensationLog[]
+  notifications    Notification[]
+  idempotencyKeys  IdempotencyRecord[]
+
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([riskLevel, status])
+  @@index([createdById, createdAt(sort: Desc)])
+  @@index([requiresManualReview, status])
+  @@map("workflows")
+}
+
+// -----------------------------------------------------------------------------
+// 3. WorkflowStep (Ordered steps within a workflow)
+// -----------------------------------------------------------------------------
+
+model WorkflowStep {
+  id               String             @id @default(uuid()) @db.Uuid
+  workflowId       String             @map("workflow_id") @db.Uuid
+  stepKey          String             @map("step_key") @db.VarChar(64)
+  sequenceNo       Int                @map("sequence_no")
+  dependsOnKeys    String[]           @default([]) @map("depends_on_keys")
+  toolName         String             @map("tool_name") @db.VarChar(120)
+  toolVersion      String             @default("1.0.0") @map("tool_version") @db.VarChar(32)
+  actionName       String             @map("action_name") @db.VarChar(120)
+  description      String             @db.Text
+  status           StepStatus         @default(PENDING)
+  reversibility    ReversibilityClass @default(COMPENSATABLE)
+  riskLevel        RiskLevel          @default(LOW) @map("risk_level")
+  riskScore        Int                @default(0) @map("risk_score")
+  policyDecision   PolicyDecision     @default(AUTO_ALLOW) @map("policy_decision")
+  policyEvaluation Json?              @map("policy_evaluation")
+  requiresApproval Boolean            @default(false) @map("requires_approval")
+  inputPayload     Json               @map("input_payload")
+  outputPayload    Json?              @map("output_payload")
+  errorClass       ErrorClass?        @map("error_class")
+  errorCode        String?            @map("error_code") @db.VarChar(100)
+  errorMessage     String?            @map("error_message") @db.Text
+  errorDetails     Json?              @map("error_details")
+  idempotencyKey   String             @unique @map("idempotency_key") @db.VarChar(160)
+  externalRefId    String?            @map("external_ref_id") @db.VarChar(160)
+  attemptCount     Int                @default(0) @map("attempt_count")
+  maxAttempts      Int                @default(3) @map("max_attempts")
+  version          Int                @default(1)
+  startedAt        DateTime?          @map("started_at")
+  completedAt      DateTime?          @map("completed_at")
+  failedAt         DateTime?          @map("failed_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  workflow        Workflow          @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  connectedToolId String?           @map("connected_tool_id") @db.Uuid
+  connectedTool   ConnectedTool?    @relation(fields: [connectedToolId], references: [id], onDelete: SetNull)
+  approvals       Approval[]
+  checkpoints     Checkpoint[]
+  toolExecutions  ToolExecution[]
+  compensations   CompensationLog[]
+
+  @@unique([workflowId, stepKey])
+  @@unique([workflowId, sequenceNo])
+  @@index([workflowId, status])
+  @@index([toolName, status])
+  @@map("workflow_steps")
+}
+
+// -----------------------------------------------------------------------------
+// 4. Approval (Linked to specific workflow, step, and action)
+// -----------------------------------------------------------------------------
+
+model Approval {
+  id                String         @id @default(uuid()) @db.Uuid
+  workflowId        String         @map("workflow_id") @db.Uuid
+  stepId            String         @map("step_id") @db.Uuid
+  actionName        String         @map("action_name") @db.VarChar(120)
+  toolName          String         @map("tool_name") @db.VarChar(120)
+  planHash          String         @map("plan_hash") @db.VarChar(128)
+  status            ApprovalStatus @default(PENDING)
+  riskLevel         RiskLevel      @map("risk_level")
+  riskScore         Int            @map("risk_score")
+  requiredApprovals Int            @default(1) @map("required_approvals")
+  humanSummary      String         @map("human_summary") @db.Text
+  triggeredRules    Json           @default("[]") @map("triggered_rules")
+  originalPayload   Json           @map("original_payload")
+  modifiedPayload   Json?          @map("modified_payload")
+  decisionNote      String?        @map("decision_note") @db.Text
+  version           Int            @default(1)
+  expiresAt         DateTime       @map("expires_at")
+  decidedAt         DateTime?      @map("decided_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  workflow      Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  step          WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  requestedById String       @map("requested_by_id") @db.Uuid
+  requestedBy   User         @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedById   String?      @map("decided_by_id") @db.Uuid
+  decidedBy     User?        @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt])
+  @@index([workflowId, stepId])
+  @@index([riskLevel, status])
+  @@index([requestedById])
+  @@map("approvals")
+}
+
+// -----------------------------------------------------------------------------
+// 5. Checkpoint (Write-ahead recovery snapshot for safe resume)
+// -----------------------------------------------------------------------------
+
+model Checkpoint {
+  id                      String          @id @default(uuid()) @db.Uuid
+  workflowId              String          @map("workflow_id") @db.Uuid
+  stepId                  String          @map("step_id") @db.Uuid
+  checkpointSeq           Int             @map("checkpoint_seq")
+  phase                   CheckpointPhase
+  stepStatusAtSnapshot    StepStatus      @map("step_status_at_snapshot")
+  attemptNo               Int             @default(0) @map("attempt_no")
+  idempotencyKey          String          @map("idempotency_key") @db.VarChar(160)
+  externalRefId           String?         @map("external_ref_id") @db.VarChar(160)
+  inputSnapshot           Json            @map("input_snapshot")
+  outputSnapshot          Json?           @map("output_snapshot")
+  workflowContextSnapshot Json?           @map("workflow_context_snapshot")
+  stateHash               String          @map("state_hash") @db.VarChar(128)
+  isResumable             Boolean         @default(true) @map("is_resumable")
+  createdAt               DateTime        @default(now()) @map("created_at")
+
+  workflow Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  step     WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, checkpointSeq])
+  @@index([workflowId, createdAt(sort: Desc)])
+  @@index([idempotencyKey])
+  @@map("checkpoints")
+}
+
+// -----------------------------------------------------------------------------
+// 6. ToolExecution (Individual invocation record for retries & reconciliation)
+// -----------------------------------------------------------------------------
+
+model ToolExecution {
+  id              String              @id @default(uuid()) @db.Uuid
+  workflowId      String              @map("workflow_id") @db.Uuid
+  stepId          String              @map("step_id") @db.Uuid
+  connectedToolId String?             @map("connected_tool_id") @db.Uuid
+  toolName        String              @map("tool_name") @db.VarChar(120)
+  toolVersion     String              @default("1.0.0") @map("tool_version") @db.VarChar(32)
+  providerMode    ProviderMode        @default(MOCK) @map("provider_mode")
+  attemptNo       Int                 @default(1) @map("attempt_no")
+  idempotencyKey  String              @unique @map("idempotency_key") @db.VarChar(180)
+  status          ToolExecutionStatus @default(STARTED)
+  inputPayload    Json                @map("input_payload")
+  outputPayload   Json?               @map("output_payload")
+  externalRefId   String?             @map("external_ref_id") @db.VarChar(160)
+  errorClass      ErrorClass?         @map("error_class")
+  errorCode       String?             @map("error_code") @db.VarChar(100)
+  errorMessage    String?             @map("error_message") @db.Text
+  durationMs      Int?                @map("duration_ms")
+  startedAt       DateTime            @default(now()) @map("started_at")
+  completedAt     DateTime?           @map("completed_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  workflow      Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  step          WorkflowStep   @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  connectedTool ConnectedTool? @relation(fields: [connectedToolId], references: [id], onDelete: SetNull)
+
+  @@unique([stepId, attemptNo])
+  @@index([workflowId, stepId])
+  @@index([status, startedAt(sort: Desc)])
+  @@index([externalRefId])
+  @@map("tool_executions")
+}
+
+// -----------------------------------------------------------------------------
+// 7. AuditLog (Append-only at application level + SHA-256 hash chain)
+// -----------------------------------------------------------------------------
+
+model AuditLog {
+  id           String    @id @default(uuid()) @db.Uuid
+  workflowId   String?   @map("workflow_id") @db.Uuid
+  actorId      String?   @map("actor_id") @db.Uuid
+  actorType    ActorType @map("actor_type")
+  actorLabel   String    @map("actor_label") @db.VarChar(160)
+  action       String    @db.VarChar(120)
+  resourceType String    @map("resource_type") @db.VarChar(80)
+  resourceId   String    @map("resource_id") @db.VarChar(120)
+  traceId      String?   @map("trace_id") @db.VarChar(64)
+  details      Json      @default("{}")
+  prevHash     String    @map("prev_hash") @db.VarChar(128)
+  eventHash    String    @unique @map("event_hash") @db.VarChar(128)
+  ipAddress    String?   @map("ip_address") @db.VarChar(64)
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  // Deliberately NO updatedAt column — AuditLog is strictly append-only.
+  workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  actor    User?     @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workflowId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([traceId])
+  @@map("audit_logs")
+}
+
+// -----------------------------------------------------------------------------
+// 8. CompensationLog (Saga rollback & remediation records)
+// -----------------------------------------------------------------------------
+
+model CompensationLog {
+  id               String               @id @default(uuid()) @db.Uuid
+  workflowId       String               @map("workflow_id") @db.Uuid
+  originalStepId   String               @map("original_step_id") @db.Uuid
+  compensationTool String?              @map("compensation_tool") @db.VarChar(120)
+  strategy         CompensationStrategy
+  status           CompensationStatus   @default(PENDING)
+  reason           String               @db.Text
+  idempotencyKey   String               @unique @map("idempotency_key") @db.VarChar(180)
+  inputPayload     Json                 @map("input_payload")
+  outputPayload    Json?                @map("output_payload")
+  externalRefId    String?              @map("external_ref_id") @db.VarChar(160)
+  attemptCount     Int                  @default(0) @map("attempt_count")
+  lastError        String?              @map("last_error") @db.Text
+  executedAt       DateTime?            @map("executed_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  workflow     Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  originalStep WorkflowStep @relation(fields: [originalStepId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId, status])
+  @@index([originalStepId])
+  @@map("compensation_logs")
+}
+
+// -----------------------------------------------------------------------------
+// 9. ConnectedTool (Tool registry metadata, policies & provider mode)
+// -----------------------------------------------------------------------------
+
+model ConnectedTool {
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String             @unique @db.VarChar(120)
+  displayName      String             @map("display_name") @db.VarChar(160)
+  provider         String             @db.VarChar(100)
+  version          String             @default("1.0.0") @db.VarChar(32)
+  category         ToolCategory
+  description      String             @db.Text
+  reversibility    ReversibilityClass
+  baseRiskScore    Int                @default(10) @map("base_risk_score")
+  compensationTool String?            @map("compensation_tool") @db.VarChar(120)
+  providerMode     ProviderMode       @default(MOCK) @map("provider_mode")
+  isConnected      Boolean            @default(false) @map("is_connected")
+  isEnabled        Boolean            @default(true) @map("is_enabled")
+  policyConfig     Json               @default("{}") @map("policy_config")
+  inputSchemaJson  Json?              @map("input_schema_json")
+  lastHealthCheck  DateTime?          @map("last_health_check")
+  configuredById   String?            @map("configured_by_id") @db.Uuid
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  configuredBy   User?           @relation("ToolConfigurator", fields: [configuredById], references: [id], onDelete: SetNull)
+  workflowSteps  WorkflowStep[]
+  toolExecutions ToolExecution[]
+
+  @@index([category, isEnabled])
+  @@index([providerMode, isConnected])
+  @@map("connected_tools")
+}
+
+// -----------------------------------------------------------------------------
+// 10. Notification (User-facing alerts for approvals, failures, rollbacks)
+// -----------------------------------------------------------------------------
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  workflowId String?          @map("workflow_id") @db.Uuid
+  type       NotificationType
+  title      String           @db.VarChar(200)
+  message    String           @db.Text
+  metadata   Json?            @default("{}")
+  isRead     Boolean          @default(false) @map("is_read")
+  readAt     DateTime?        @map("read_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@index([workflowId])
+  @@map("notifications")
+}
+
+// -----------------------------------------------------------------------------
+// 11. IdempotencyRecord (Persistent DB idempotency beyond BullMQ deduplication)
+// -----------------------------------------------------------------------------
+
+model IdempotencyRecord {
+  id              String            @id @default(uuid()) @db.Uuid
+  idempotencyKey  String            @unique @map("idempotency_key") @db.VarChar(200)
+  scope           String            @db.VarChar(100)
+  workflowId      String?           @map("workflow_id") @db.Uuid
+  stepId          String?           @map("step_id") @db.VarChar(120)
+  operationName   String            @map("operation_name") @db.VarChar(120)
+  requestHash     String            @map("request_hash") @db.VarChar(128)
+  status          IdempotencyStatus @default(IN_PROGRESS)
+  attemptCount    Int               @default(1) @map("attempt_count")
+  lockedBy        String?           @map("locked_by") @db.VarChar(120)
+  lockedAt        DateTime?         @map("locked_at")
+  lockExpiresAt   DateTime?         @map("lock_expires_at")
+  externalRefId   String?           @map("external_ref_id") @db.VarChar(160)
+  responsePayload Json?             @map("response_payload")
+  lastError       String?           @map("last_error") @db.Text
+  expiresAt       DateTime          @map("expires_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+
+  @@index([status, lockExpiresAt])
+  @@index([workflowId, operationName])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}

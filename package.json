@@ -1,0 +1,47 @@
+{
+  "name": "aegis-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AEGIS AI — Autonomous Execution & Governance Intelligence System (Monorepo)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "build:shared": "npm run build --workspace=@aegis/shared",
+    "build:packages": "npm run build --workspace=@aegis/shared && npm run build --workspace=@aegis/db && npm run build --workspace=@aegis/ai && npm run build --workspace=@aegis/governance && npm run build --workspace=@aegis/tools && npm run build --workspace=@aegis/orchestrator",
+    "build": "npm run build:packages && npm run build --workspace=@aegis/api && npm run build --workspace=@aegis/worker && npm run build --workspace=@aegis/web",
+    "test:vitest": "node --env-file=packages/db/.env ./node_modules/vitest/vitest.mjs run",
+    "dev": "npm run build:shared && concurrently -n api,web -c blue,green \"npm run dev --workspace=@aegis/api\" \"npm run dev --workspace=@aegis/web\"",
+    "dev:api": "npm run build:shared && npm run dev --workspace=@aegis/api",
+    "dev:web": "npm run build:shared && npm run dev --workspace=@aegis/web",
+    "dev:worker": "npm run build:shared && npm run dev --workspace=@aegis/worker",
+    "start:api": "npm run start --workspace=@aegis/api",
+    "start:web": "npm run start --workspace=@aegis/web",
+    "start:worker": "npm run start --workspace=@aegis/worker",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}\"",
+    "clean": "node -e \"const fs=require('fs'),p=require('path');const targets=['packages/shared/dist','packages/db/dist','packages/ai/dist','packages/governance/dist','packages/tools/dist','packages/orchestrator/dist','apps/api/dist','apps/worker/dist','apps/web/.next'];for(const t of targets){fs.rmSync(p.resolve(t),{recursive:true,force:true});}\"",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.21.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "supertest": "^7.3.2",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.25.0",
+    "vitest": "^5.1.2"
+  }
+}

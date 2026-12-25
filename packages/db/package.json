@@ -1,0 +1,31 @@
+{
+  "name": "@aegis/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostgreSQL / Prisma schema, migrations, client, and append-only audit helpers",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:format": "prisma format",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx --env-file=.env prisma/seed.ts",
+    "db:seed:demo": "tsx --env-file=.env prisma/seed-demo-scenarios.ts",
+    "db:studio": "prisma studio",
+    "test:idempotency": "node --env-file=.env --test test/idempotency.test.mjs"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.16"
+  }
+}
