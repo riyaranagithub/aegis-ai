@@ -101,6 +101,8 @@ export function ExecutionTracePanel({
         <div className="relative w-full lg:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
           <Input
+            id="trace-filter-input"
+            name="traceFilter"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter trace events, tools, actors..."

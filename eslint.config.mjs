@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/out/**',
       '**/coverage/**',
+      '**/.github/**',
       '**/*.d.ts',
       'apps/web/next-env.d.ts',
     ],

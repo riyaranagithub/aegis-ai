@@ -78,8 +78,9 @@ export class EngineApiService {
     });
   }
 
-  public async list() {
+  public async list(createdById?: string) {
     return prisma.workflow.findMany({
+      ...(createdById ? { where: { createdById } } : {}),
       orderBy: { createdAt: 'desc' },
       include: {
         steps: { orderBy: { sequenceNo: 'asc' } },

@@ -299,7 +299,7 @@ export default function LandingPage() {
             <div>
               <h3 className="text-xl font-bold text-white">Explore the interactive AEGIS AI UI</h3>
               <p className="mt-1 text-sm text-slate-300">
-                Inspect live-style mock workflows, approvals, checkpoints, and rollback controls.
+                Inspect live governed workflows, approvals, checkpoints, and rollback controls.
               </p>
             </div>
             <div className="flex shrink-0 gap-3">
@@ -319,7 +319,7 @@ export default function LandingPage() {
       <footer className="border-t border-slate-800/80 py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <AegisLogo />
-          <p>Autonomous Execution &amp; Governance Intelligence System · UI Preview (Mock Data)</p>
+          <p>Autonomous Execution &amp; Governance Intelligence System · Safe Demo Mode</p>
         </div>
       </footer>
     </div>

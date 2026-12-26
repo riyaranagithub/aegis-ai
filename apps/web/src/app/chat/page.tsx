@@ -282,6 +282,8 @@ export default function AgentChatPage() {
 
               <form onSubmit={handleSubmit} className="space-y-2">
                 <Textarea
+                  id="agent-prompt"
+                  name="prompt"
                   value={form.values.prompt}
                   onChange={(e) => form.setFieldValue('prompt', e.target.value)}
                   placeholder="Describe the workflow task in natural language..."

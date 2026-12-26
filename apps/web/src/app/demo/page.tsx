@@ -25,7 +25,7 @@ const DEMO_ACCOUNTS = [
   { role: 'ADMIN', name: 'Siddharth Rao', email: 'admin@aegis-demo.local', desc: 'Full governance, policy & recovery control' },
   { role: 'APPROVER', name: 'Ananya Verma', email: 'approver@aegis-demo.local', desc: 'Approves/rejects sensitive refunds & emails (SoD)' },
   { role: 'OPERATOR', name: 'Rohan Mehta', email: 'operator@aegis-demo.local', desc: 'Plans & initiates workflows; cannot self-approve' },
-  { role: 'AUDITOR', name: 'Priya Iyer', email: 'auditor@aegis-demo.local', desc: 'Read-only global audit stream & SHA-256 verification' },
+  { role: 'AUDITOR', name: 'Kavya Iyer', email: 'auditor@aegis-demo.local', desc: 'Read-only global audit stream & SHA-256 verification' },
 ];
 
 const SCENARIO_META = [
@@ -150,7 +150,7 @@ export default function DemoPresentationPage() {
               DEMO SAFE MODE ACTIVE — Zero Real Financial Transactions Possible
             </p>
             <p className="mt-0.5 text-xs text-emerald-100/80">
-              Razorpay live keys (`rzp_live_*`) are hard-blocked at backend startup. Payments and emails run through deterministic mock adapters.
+              Razorpay live keys (<code className="rounded bg-emerald-950/60 px-1 font-mono text-emerald-200">rzp_live_*</code>) are hard-blocked at backend startup. Payments and emails run through deterministic mock adapters.
             </p>
           </div>
         </div>

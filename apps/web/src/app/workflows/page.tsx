@@ -131,6 +131,8 @@ export default function WorkflowsPage() {
               <div className="relative w-full md:max-w-sm">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                 <Input
+                  id="workflow-search"
+                  name="workflowSearch"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search workflow title or trace ID..."
@@ -139,6 +141,8 @@ export default function WorkflowsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  id="workflow-status-filter"
+                  name="statusFilter"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="h-9 rounded-lg border border-slate-700/80 bg-[#090e1c] px-3 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
@@ -154,6 +158,8 @@ export default function WorkflowsPage() {
                   <option value="CANCELLED">CANCELLED</option>
                 </select>
                 <select
+                  id="workflow-risk-filter"
+                  name="riskFilter"
                   value={riskFilter}
                   onChange={(e) => setRiskFilter(e.target.value)}
                   className="h-9 rounded-lg border border-slate-700/80 bg-[#090e1c] px-3 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"

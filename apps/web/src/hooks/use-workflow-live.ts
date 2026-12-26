@@ -51,7 +51,7 @@ export function useWorkflowLive(options: UseWorkflowLiveOptions) {
     setConnectionState('CONNECTING');
     setAccessError(null);
 
-    const socket: Socket = io(clientConfig.apiUrl, {
+    const socket: Socket = io(clientConfig.wsUrl || clientConfig.apiUrl, {
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnection: true,

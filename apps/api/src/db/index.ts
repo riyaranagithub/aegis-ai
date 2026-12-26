@@ -1,34 +1,52 @@
+import { prisma } from '@aegis/db';
 import { env } from '../config/env';
 import { memoryDb } from './memory-store';
 
 export interface DatabaseHealth {
   mode: 'memory' | 'postgres';
-  status: 'connected' | 'not_configured';
+  status: 'connected' | 'disconnected' | 'not_configured';
+  latencyMs?: number;
   details: string;
 }
 
 /**
- * Database layer facade. Currently runs on the in-memory repository for zero-config
- * startup while keeping a clean seam for Prisma + PostgreSQL in the persistence phase.
+ * Database layer facade with real PostgreSQL readiness probing (`SELECT 1`).
  */
 export const db = {
   memory: memoryDb,
 
   async checkHealth(): Promise<DatabaseHealth> {
-    if (env.databaseMode === 'postgres') {
+    if (!env.databaseUrlConfigured) {
+      if (env.databaseMode === 'postgres') {
+        return {
+          mode: 'postgres',
+          status: 'not_configured',
+          details: 'DATABASE_URL is missing.',
+        };
+      }
       return {
-        mode: 'postgres',
-        status: env.databaseUrlConfigured ? 'connected' : 'not_configured',
-        details: env.databaseUrlConfigured
-          ? 'PostgreSQL URL configured (Prisma adapter pending Phase 1 migration).'
-          : 'DATABASE_URL is missing.',
+        mode: 'memory',
+        status: 'connected',
+        details: `In-memory store active (${memoryDb.users.size} seeded users, ${memoryDb.workflows.size} workflows).`,
       };
     }
 
-    return {
-      mode: 'memory',
-      status: 'connected',
-      details: `In-memory store active (${memoryDb.users.size} seeded users, ${memoryDb.workflows.size} workflows).`,
-    };
+    const startedAt = Date.now();
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return {
+        mode: 'postgres',
+        status: 'connected',
+        latencyMs: Date.now() - startedAt,
+        details: 'PostgreSQL reachable via Prisma.',
+      };
+    } catch (err) {
+      return {
+        mode: 'postgres',
+        status: 'disconnected',
+        latencyMs: Date.now() - startedAt,
+        details: err instanceof Error ? err.message : 'PostgreSQL health check failed.',
+      };
+    }
   },
 };

@@ -429,9 +429,21 @@ export default function ApprovalsPage() {
                     )}
 
                     <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-800/80 pt-3">
+                      {session && session.user.role !== 'ADMIN' && session.user.role !== 'APPROVER' && (
+                        <span className="mr-auto text-[11px] text-amber-300">
+                          Read-only for {session.user.role} — switch to APPROVER or ADMIN to decide.
+                        </span>
+                      )}
                       <Button
                         variant="destructive"
                         size="sm"
+                        disabled={
+                          Boolean(
+                            session &&
+                              session.user.role !== 'ADMIN' &&
+                              session.user.role !== 'APPROVER',
+                          )
+                        }
                         onClick={() => {
                           setBackendSelected({ approval: item, decision: 'REJECT' });
                           setBackendNote('');
@@ -443,6 +455,13 @@ export default function ApprovalsPage() {
                       <Button
                         variant="success"
                         size="sm"
+                        disabled={
+                          Boolean(
+                            session &&
+                              session.user.role !== 'ADMIN' &&
+                              session.user.role !== 'APPROVER',
+                          )
+                        }
                         onClick={() => {
                           setBackendSelected({ approval: item, decision: 'APPROVE' });
                           setBackendNote('');

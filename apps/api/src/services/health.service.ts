@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import { db } from '../db';
 import { agentPlanner } from '../modules/agent/planner.service';
+import { getConnectedSocketCount } from '../realtime/socket-server';
 
 export class HealthService {
   public getLiveness() {
@@ -30,6 +31,16 @@ export class HealthService {
         ai: agentPlanner.getProviderStatus(),
         redis: {
           configured: env.redisConfigured,
+        },
+        payments: {
+          mode: env.razorpayMode,
+          liveKeysBlocked: true,
+        },
+        email: {
+          mode: env.resendMode,
+        },
+        realtime: {
+          connectedSocketClients: getConnectedSocketCount(),
         },
       },
     };
